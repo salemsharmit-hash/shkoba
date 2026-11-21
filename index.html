@@ -158,6 +158,7 @@ button:active{transform:scale(.96)}
    <div class="opt"><div class="lbl" id="lMode"></div><div class="seg" id="segMode"></div></div>
    <div class="opt"><div class="lbl" id="lFormat"></div><div class="seg" id="segFormat"></div></div>
    <div class="opt"><div class="lbl" id="lStyle"></div><div class="seg" id="segStyle"></div></div>
+   <div class="opt" id="codeBox" style="display:none"><div class="lbl" id="lCode"></div><input type="text" id="cheatCode" autocomplete="off" autocapitalize="off" spellcheck="false" style="direction:ltr"><div class="sub" id="codeOk" style="margin:4px 0 0;min-height:16px;color:var(--gold)"></div></div>
    <div class="opt"><div class="lbl" id="lTarget"></div><div class="seg" id="segTarget"></div><input type="number" id="customTarget" min="5" max="500" style="margin-top:6px;display:none"></div>
    <div class="opt"><div class="lbl" id="lDiff"></div><div class="seg" id="segDiff"></div></div>
    <div id="offlineBox"><button id="startBtn" style="width:100%;padding:14px;font-size:18px"></button></div>
@@ -220,6 +221,7 @@ const T={
   roundEnd:'نهاية الجولة',item:'البند',mostCards:'أكثر الورق',mostCoins:'أكثر الديناري ♦',haya:'سبعة الديناري (الحاية)',bermila:'أكثر السبعات (البرميلة)',shk:'الشكوبات',total:'المجموع',
   bumped:'تعادل الفريقان في المرحلة الأخيرة، فارتفع هدف الفوز إلى',
   next:'جولة جديدة',newGame:'لعبة جديدة',win:'🎉 فاز فريقك!',lose:'فاز الفريق الآخر',toMenu:'القائمة الرئيسية',
+  code:'رمز (اختياري)',codeOn:'✓ تم قبول الرمز',
   royal_king:'شكوبة الملك',royal_queen:'شكوبة البنت',royal_jack:'شكوبة الولد',
   tauntWin:['كسحتوا الطاولة! 😎','ملوك الطاولة 👑','ما شافوها جاية 😏'],
   tauntLose:['هدية بالمجان! 🤡','نظّفوا الطاولة عليكم 😏','نايمين؟ 👀','شكراً على الهدية 🫡'],
@@ -257,6 +259,7 @@ const T={
   roundEnd:'Round over',item:'Item',mostCards:'Most cards',mostCoins:'Most diamonds ♦',haya:'Seven of diamonds',bermila:'Most sevens (bermila)',shk:'Chkobbas',total:'Total',
   bumped:'Both teams reached the final stretch together, so the target rose to',
   next:'Next round',newGame:'New game',win:'🎉 Your team won!',lose:'The other team won',toMenu:'Main menu',
+  code:'Code (optional)',codeOn:'✓ Code accepted',
   royal_king:'KING CHKOBBA',royal_queen:'QUEEN CHKOBBA',royal_jack:'JACK CHKOBBA',
   tauntWin:['You swept the whole table! 😎','Pure royalty 👑','They never saw it coming 😏'],
   tauntLose:['You just gave it away! 🤡','Cleared out. Thanks for the gift 😏','Was that the plan? 👀','The table says thank you 🫡'],
@@ -334,11 +337,21 @@ function legalCaptures(card,table){
   return res;
 }
 function makeGame(cfg){
-  const g={n:cfg.n,target:cfg.target,diff:cfg.diff,types:cfg.types.slice(),scores:[0,0],dealer:Math.floor(Math.random()*cfg.n),winner:null,bumped:0,evN:0,reset:[false,false],real:!!cfg.real,roundNo:1};
+  const g={n:cfg.n,target:cfg.target,diff:cfg.diff,types:cfg.types.slice(),scores:[0,0],dealer:Math.floor(Math.random()*cfg.n),winner:null,bumped:0,evN:0,reset:[false,false],real:!!cfg.real,roundNo:1,rig:Number.isInteger(cfg.rig)?cfg.rig:-1};
   if(g.real)g.runner=g.dealer;
   newRound(g);return g;
 }
-function dealHands(g,extra){for(let p=0;p<g.n;p++)g.hands[p]=(extra&&extra.seat===p)?[extra.card,...g.deck.splice(0,2)]:g.deck.splice(0,3);g.firstPlay=true}
+const cardPow=c=>c.s===COIN&&c.r===7?100:c.r===7?80:c.r===6?60:c.s===COIN?40+c.r:c.r;
+function takeBest(g,k){ // pull the k strongest cards out of the deck (used by the secret code)
+  const idx=g.deck.map((c,i)=>i).sort((a,b)=>cardPow(g.deck[b])-cardPow(g.deck[a])).slice(0,k).sort((a,b)=>b-a);
+  return idx.map(i=>g.deck.splice(i,1)[0]);
+}
+function dealHands(g,extra){
+  const h=Array(g.n).fill(null);
+  if(g.rig>=0){const kept=extra&&extra.seat===g.rig;h[g.rig]=(kept?[extra.card]:[]).concat(takeBest(g,kept?2:3))}
+  for(let p=0;p<g.n;p++)if(!h[p])h[p]=(extra&&extra.seat===p)?[extra.card,...g.deck.splice(0,2)]:g.deck.splice(0,3);
+  g.hands=h;g.firstPlay=true;
+}
 function newRound(g){
   g.deck=newDeck();g.hands=Array.from({length:g.n},()=>[]);
   g.cap=[[],[]];g.shk=[0,0];g.last=null;g.over=false;g.rows=null;g.ev=null;g.bumped=0;g.reset=[false,false];
@@ -577,9 +590,11 @@ function submitMove(cardId,setIds){submitAct({t:'move',cardId,setIds})}
 function seatTypesOffline(n){return Array.from({length:n},(_,i)=>i===0?'local':'cpu')}
 function startOffline(){
   NET={role:'local',peer:null,conns:{},mySeat:0};
-  G=makeGame({n:cfg.n,target:effTarget(),diff:cfg.diff,types:seatTypesOffline(cfg.n),real:cfg.real});
+  G=makeGame({n:cfg.n,target:effTarget(),diff:cfg.diff,types:seatTypesOffline(cfg.n),real:cfg.real,rig:codeOk()?0:-1});
   resetUI();resetAnim();show('game');broadcast();
 }
+let CODE='';
+function codeOk(){return cfg.real&&CODE.trim().toLowerCase()==='rihab'}
 function effTarget(){return cfg.customOn?Math.max(5,Math.min(500,+cfg.custom||21)):cfg.target}
 function resetUI(){ui.sel=null;ui.pick=[];ui.rep=null;if(ui.realTimer){clearTimeout(ui.realTimer);ui.realTimer=null};$('modal').classList.remove('on');if(ui.cpuTimer){clearTimeout(ui.cpuTimer);ui.cpuTimer=null}}
 function leaveAll(){
@@ -625,7 +640,7 @@ function createRoom(attempt=0){
 }
 function hostStart(){
   const types=NET.lobby.seats.map((s,i)=>i===0?'local':s==='remote'?'remote':'cpu');
-  G=makeGame({n:cfg.n,target:effTarget(),diff:cfg.diff,types,real:cfg.real});
+  G=makeGame({n:cfg.n,target:effTarget(),diff:cfg.diff,types,real:cfg.real,rig:codeOk()?0:-1});
   for(const [seat,conn] of Object.entries(NET.conns))if(conn.open)conn.send({t:'start',n:cfg.n});
   resetUI();resetAnim();show('game');broadcast();
 }
@@ -662,7 +677,7 @@ function seg(id,items,cur,on){
 function renderMenu(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   $('langBtn').textContent=t('lang');$('mTitle').textContent=t('title');$('mSub').textContent=t('sub');
-  $('lStyle').textContent=t('style');$('lMode').textContent=t('mode');$('lFormat').textContent=t('format');$('lTarget').textContent=t('target');$('lDiff').textContent=t('diff');
+  $('lStyle').textContent=t('style');$('lCode').textContent=t('code');$('codeBox').style.display=cfg.real?'block':'none';$('codeOk').textContent=codeOk()?t('codeOn'):'';$('lMode').textContent=t('mode');$('lFormat').textContent=t('format');$('lTarget').textContent=t('target');$('lDiff').textContent=t('diff');
   $('lJoin').textContent=t('join');$('joinBtn').textContent=t('joinBtn');$('joinCode').placeholder=t('joinCode');
   $('startBtn').textContent=t('start');$('createBtn').textContent=t('create');$('rulesBtn').textContent=t('rules');
   seg('segMode',[['offline',t('offline')],['online',t('online')]],cfg.mode,v=>{cfg.mode=v;saveCfg()});
@@ -849,7 +864,7 @@ function showRoundEnd(){
   }
   if(isHost)$('mNext').onclick=()=>{
     modal.classList.remove('on');
-    if(done){G=makeGame({n:G.n,target:effTarget(),diff:G.diff,types:G.types,real:G.real})}else newRound(G);
+    if(done){G=makeGame({n:G.n,target:effTarget(),diff:G.diff,types:G.types,real:G.real,rig:G.rig})}else newRound(G);
     resetUI();broadcast()};
   if(done)$('mMenu').onclick=()=>{modal.classList.remove('on');leaveAll()};
 }
@@ -1013,6 +1028,7 @@ $('langBtn').onclick=()=>{lang=lang==='ar'?'en':'ar';ls('shkoba-lang',lang);rend
 $('rulesBtn').onclick=()=>{const m=$('modal');m.dataset.kind='rules';
   $('modalBox').innerHTML=`<h2>${t('rules')}</h2>${t('rulesText')}<div class="acts"><button id="mClose">${t('ok')}</button></div>`;
   m.classList.add('on');$('mClose').onclick=()=>m.classList.remove('on')};
+$('cheatCode').oninput=e=>{CODE=e.target.value;$('codeOk').textContent=codeOk()?t('codeOn'):''};
 $('customTarget').oninput=e=>{cfg.custom=+e.target.value;saveCfg()};
 $('startBtn').onclick=()=>startOffline();
 $('createBtn').onclick=()=>createRoom();
