@@ -594,7 +594,7 @@ function startOffline(){
   resetUI();resetAnim();show('game');broadcast();
 }
 let CODE='';
-function codeOk(){return cfg.real&&CODE.trim().toLowerCase()==='rihab'}
+function codeOk(){return CODE.trim().toLowerCase()==='rihab'}
 function effTarget(){return cfg.customOn?Math.max(5,Math.min(500,+cfg.custom||21)):cfg.target}
 function resetUI(){ui.sel=null;ui.pick=[];ui.rep=null;if(ui.realTimer){clearTimeout(ui.realTimer);ui.realTimer=null};$('modal').classList.remove('on');if(ui.cpuTimer){clearTimeout(ui.cpuTimer);ui.cpuTimer=null}}
 function leaveAll(){
@@ -677,7 +677,7 @@ function seg(id,items,cur,on){
 function renderMenu(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
   $('langBtn').textContent=t('lang');$('mTitle').textContent=t('title');$('mSub').textContent=t('sub');
-  $('lStyle').textContent=t('style');$('lCode').textContent=t('code');$('codeBox').style.display=cfg.real?'block':'none';$('codeOk').textContent=codeOk()?t('codeOn'):'';$('lMode').textContent=t('mode');$('lFormat').textContent=t('format');$('lTarget').textContent=t('target');$('lDiff').textContent=t('diff');
+  $('lStyle').textContent=t('style');$('lCode').textContent=t('code');$('codeBox').style.display='block';$('codeOk').textContent=codeOk()?t('codeOn'):'';$('lMode').textContent=t('mode');$('lFormat').textContent=t('format');$('lTarget').textContent=t('target');$('lDiff').textContent=t('diff');
   $('lJoin').textContent=t('join');$('joinBtn').textContent=t('joinBtn');$('joinCode').placeholder=t('joinCode');
   $('startBtn').textContent=t('start');$('createBtn').textContent=t('create');$('rulesBtn').textContent=t('rules');
   seg('segMode',[['offline',t('offline')],['online',t('online')]],cfg.mode,v=>{cfg.mode=v;saveCfg()});
